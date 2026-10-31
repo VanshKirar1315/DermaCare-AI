@@ -15,3 +15,4 @@ pillow>=10.0
 # Not required for LLM_PROVIDER=mock or =ollama.
 google-genai>=1.0
 groq>=0.11
+psycopg[binary]
