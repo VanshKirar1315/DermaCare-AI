@@ -20,6 +20,7 @@ from app.services.llm_service import (
     GeminiProvider,
     GroqProvider,
     LLMProvider,
+    NvidiaProvider,
     ProviderError,
     ToolCall,
     _build_single_provider,
@@ -318,3 +319,68 @@ def test_groq_chat_raises_when_every_model_is_rate_limited(monkeypatch):
     monkeypatch.setattr(provider, "_client", SimpleNamespace(chat=SimpleNamespace(completions=Busy())))
     with pytest.raises(ProviderError):
         provider.chat(messages=[{"role": "user", "content": "hi"}], tools=[])
+
+
+def test_database_url_gets_psycopg_driver():
+    from app.core.config import Settings
+
+    assert Settings(database_url="postgres://u:p@h/db").database_url == "postgresql+psycopg://u:p@h/db"
+    assert Settings(database_url="postgresql://u:p@h/db").database_url == "postgresql+psycopg://u:p@h/db"
+    assert Settings(database_url="sqlite:///./x.db").database_url == "sqlite:///./x.db"
+
+
+# ---------------------------------------------------------------------
+# NvidiaProvider.chat() against a faked httpx.post
+# ---------------------------------------------------------------------
+def _nvidia_payload(*, content=None, tool_calls=None):
+    return {"choices": [{"message": {"content": content, "tool_calls": tool_calls}}]}
+
+
+def test_nvidia_without_key_raises_provider_error(monkeypatch):
+    monkeypatch.setattr(get_settings(), "nvidia_api_key", None)
+    with pytest.raises(ProviderError):
+        NvidiaProvider()
+
+
+def test_nvidia_chat_parses_tools_and_strips_think(monkeypatch):
+    import httpx
+
+    monkeypatch.setattr(get_settings(), "nvidia_api_key", "nvapi-fake")
+    provider = NvidiaProvider()
+    tc = {"function": {"name": "search_products", "arguments": '{"query": "serum"}'}}
+    captured = {}
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        captured["url"] = url
+        captured["model"] = json["model"]
+        return httpx.Response(
+            200,
+            json=_nvidia_payload(content="<think>plan</think>Use SPF.", tool_calls=[tc]),
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    step = provider.chat(messages=[{"role": "user", "content": "hi"}], tools=[{"x": 1}])
+    assert step.tool_calls == [ToolCall(name="search_products", arguments={"query": "serum"})]
+    assert step.content == "Use SPF."  # <think> stripped
+    assert captured["url"].endswith("/chat/completions")
+    assert captured["model"] == provider._model
+
+
+def test_nvidia_chat_wraps_http_errors(monkeypatch):
+    import httpx
+
+    monkeypatch.setattr(get_settings(), "nvidia_api_key", "nvapi-fake")
+    provider = NvidiaProvider()
+
+    def boom(url, headers=None, json=None, timeout=None):
+        return httpx.Response(500, text="server error", request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx, "post", boom)
+    with pytest.raises(ProviderError):
+        provider.chat(messages=[{"role": "user", "content": "hi"}], tools=[])
+
+
+def test_nvidia_registered_in_factory(monkeypatch):
+    monkeypatch.setattr(get_settings(), "nvidia_api_key", "nvapi-fake")
+    assert isinstance(_build_single_provider("nvidia"), NvidiaProvider)

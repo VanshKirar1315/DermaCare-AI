@@ -8,6 +8,9 @@ import {
   type JournalEntry,
 } from '../services/journal'
 import { extractErrorMessage } from '../services/auth'
+import PageHeader from '../components/PageHeader'
+import PhotoCapture from '../components/PhotoCapture'
+import { getJournalPhoto, removeJournalPhoto, setJournalPhoto } from '../services/journalPhotos'
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10)
@@ -22,6 +25,7 @@ export default function Journal() {
   const [entryDate, setEntryDate] = useState(todayIso())
   const [notes, setNotes] = useState('')
   const [tags, setTags] = useState<string[]>([])
+  const [photo, setPhoto] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
   // Inline edit state
@@ -48,9 +52,18 @@ export default function Journal() {
     setError(null)
     setSubmitting(true)
     try {
-      await createJournalEntry({ entry_date: entryDate, notes: notes || undefined, skin_feeling_tags: tags })
+      const created = await createJournalEntry({
+        entry_date: entryDate,
+        notes: notes || undefined,
+        skin_feeling_tags: tags,
+      })
+      if (photo && created?.id) {
+        const saved = setJournalPhoto(created.id, photo)
+        if (!saved) setError('Entry saved, but the photo was too large to store in this browser.')
+      }
       setNotes('')
       setTags([])
+      setPhoto(null)
       setEntryDate(todayIso())
       reload()
     } catch (err) {
@@ -81,6 +94,7 @@ export default function Journal() {
     setError(null)
     try {
       await deleteJournalEntry(id)
+      removeJournalPhoto(id)
       reload()
     } catch (err) {
       setError(extractErrorMessage(err))
@@ -89,12 +103,10 @@ export default function Journal() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Skin Journal</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          One entry per day. Your own observations — not a clinical record.
-        </p>
-      </div>
+      <PageHeader
+        title="Photos and notes, dated"
+        intro="One entry per day. Your own observations — not a clinical record."
+      />
 
       <form onSubmit={handleCreate} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
         <div className="flex items-end gap-3">
@@ -137,6 +149,13 @@ export default function Journal() {
             maxLength={2000}
             className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
           />
+        </div>
+        <div>
+          <label className="mb-1 block text-sm font-medium text-slate-700">Photo (optional)</label>
+          <PhotoCapture value={photo} onChange={setPhoto} />
+          <p className="mt-1.5 text-xs text-slate-400">
+            Saved on this device only — never uploaded. Location and camera metadata are removed.
+          </p>
         </div>
         {error && (
           <p className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">
@@ -221,6 +240,13 @@ export default function Journal() {
                     </p>
                   )}
                   {entry.notes && <p className="mt-1 text-sm text-slate-700">{entry.notes}</p>}
+                  {getJournalPhoto(entry.id) && (
+                    <img
+                      src={getJournalPhoto(entry.id) as string}
+                      alt={`Journal photo from ${entry.entry_date}`}
+                      className="mt-3 max-h-64 w-full rounded-lg object-contain"
+                    />
+                  )}
                 </>
               )}
             </div>

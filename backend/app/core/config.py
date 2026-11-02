@@ -64,6 +64,14 @@ class Settings(BaseSettings):
     # signing out meaningless.
     access_token_expire_minutes: int = 60 * 24 * 30
 
+    # --- Login rate limiting (brute-force speed bump) ---
+    # Failed logins are counted per (IP, email) and per IP within a rolling
+    # window; crossing a limit returns HTTP 429 until the window passes. A
+    # successful login clears the counters for that IP+email.
+    login_max_attempts_per_email: int = 5
+    login_max_attempts_per_ip: int = 20
+    login_attempt_window_seconds: int = 900  # 15 minutes
+
     # --- Google OAuth (Phase 3 prep only — not used until implemented) ---
     google_client_id: str | None = None
     google_client_secret: str | None = None
@@ -104,6 +112,10 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.8-flash"
     groq_api_key: str | None = None
     groq_model: str = "openai/gpt-oss-120b"
+    # NVIDIA NIM (build.nvidia.com) — OpenAI-compatible, called over HTTP.
+    nvidia_api_key: str | None = None
+    nvidia_model: str = "nvidia/nemotron-3.5-lightning-30b-a3b"
+    nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
     # Groq rate-limits each model separately, so when GROQ_MODEL is busy
     # (HTTP 429) the request is retried on these, in order.
     groq_fallback_models: str = "openai/gpt-oss-20b,qwen/qwen3.8-27b"
@@ -125,12 +137,28 @@ class Settings(BaseSettings):
     # Max accepted upload size for an acne image, in megabytes.
     acne_max_image_mb: float = 8.0
 
+    # --- Skin-condition model (experimental, 22-class EfficientNet-B0) ---
+    # Overrides the bundled ONNX model at app/ml_models/ when set. When the
+    # file is missing or unreadable, the endpoint reports
+    # "model_not_configured" and never fabricates a prediction.
+    skin_condition_model_path: str | None = None
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
     )
+
+    @field_validator("database_url", mode="after")
+    @classmethod
+    def _use_psycopg_driver(cls, v: str) -> str:
+        """Hosts hand out `postgres://...` or `postgresql://...`; SQLAlchemy
+        needs the driver named, and this app ships psycopg (v3)."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
 
     @field_validator("cors_origins", mode="before")
     @classmethod

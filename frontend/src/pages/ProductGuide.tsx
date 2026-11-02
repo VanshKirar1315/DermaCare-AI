@@ -10,6 +10,7 @@ import {
   type ProductDetail,
 } from '../services/products'
 import { extractErrorMessage } from '../services/auth'
+import PageHeader from '../components/PageHeader'
 
 const PAGE_SIZE = 60
 
@@ -367,12 +368,10 @@ export default function ProductGuide() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Product & Ingredient Guide</h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Search by product name, brand or ingredient, or browse by category.
-          </p>
-        </div>
+        <PageHeader
+          title="Products & ingredients"
+          intro="Search by product name, brand or ingredient, or browse by category."
+        />
 
       <div ref={containerRef} className="relative w-full md:max-w-md">
         <div className="flex gap-2">

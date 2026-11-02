@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import ConnectionStatus from './ConnectionStatus'
-import KashviTour, { START_TOUR_EVENT } from './KashviTour'
+import KashviTour, { START_TOUR_EVENT, TOUR_ACTIVE_EVENT } from './KashviTour'
 import { useAuth } from '../hooks/useAuth'
 
 const ICON_PATHS: Record<string, ReactNode> = {
@@ -62,16 +62,19 @@ function Icon({ name, className = 'h-5 w-5' }: { name: string; className?: strin
   )
 }
 
+// Order follows the Kashvi guided-tour steps so the sidebar reads in the
+// same sequence a new user is walked through. "My Profile" isn't part of
+// the tour, so it sits at the end.
 const SIDEBAR_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
+  { to: '/skin-assessment', label: 'Skin Assessment', icon: 'journal' },
   { to: '/acne-analysis', label: 'Skin Analysis', icon: 'analysis' },
   { to: '/chat', label: 'AI Assistant (Kashvi)', icon: 'chat' },
-  { to: '/skin-assessment', label: 'Skin Assessment', icon: 'journal' },
-  { to: '/profile', label: 'My Profile', icon: 'profile' },
-  { to: '/routines', label: 'Skincare Routine', icon: 'routine' },
   { to: '/products', label: 'Products & Ingredients', icon: 'products' },
+  { to: '/routines', label: 'Skincare Routine', icon: 'routine' },
   { to: '/journal', label: 'Skin Journal', icon: 'journal' },
   { to: '/reports', label: 'Reports', icon: 'reports' },
+  { to: '/profile', label: 'My Profile', icon: 'profile' },
 ]
 
 function Brand() {
@@ -319,12 +322,44 @@ function UserMenu() {
 function SignedInShell() {
   const location = useLocation()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  // Desktop sidebar auto-hides; it slides in on hover at the left edge, and
+  // stays open while the guided tour is running (it highlights nav links).
+  const [railOpen, setRailOpen] = useState(false)
+  const [tourActive, setTourActive] = useState(false)
 
   useEffect(() => setDrawerOpen(false), [location.pathname])
 
+  useEffect(() => {
+    const onTour = (e: Event) => setTourActive(Boolean((e as CustomEvent).detail))
+    window.addEventListener(TOUR_ACTIVE_EVENT, onTour)
+    return () => window.removeEventListener(TOUR_ACTIVE_EVENT, onTour)
+  }, [])
+
+  const sidebarShown = railOpen || tourActive
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-200 bg-white lg:block">
+      {/* Thin hover strip at the left edge that reveals the sidebar. */}
+      <div
+        className="fixed inset-y-0 left-0 z-30 hidden w-4 lg:block"
+        onMouseEnter={() => setRailOpen(true)}
+        aria-hidden="true"
+      >
+        <span
+          className={`absolute left-1 top-1/2 h-16 w-1.5 -translate-y-1/2 rounded-full bg-emerald-300 transition-opacity ${
+            sidebarShown ? 'opacity-0' : 'opacity-70'
+          }`}
+        />
+      </div>
+
+      {/* Desktop sidebar: slides in/out, overlaying the page. */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-200 bg-white transition-transform duration-300 ease-out lg:block ${
+          sidebarShown ? 'translate-x-0 shadow-xl' : '-translate-x-full'
+        }`}
+        onMouseEnter={() => setRailOpen(true)}
+        onMouseLeave={() => setRailOpen(false)}
+      >
         <Sidebar />
       </aside>
 
@@ -337,13 +372,23 @@ function SignedInShell() {
         </div>
       )}
 
-      <div className="flex min-h-screen flex-col lg:pl-64">
+      <div className="flex min-h-screen flex-col">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="Open menu"
             className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            onClick={() => setRailOpen((v) => !v)}
+            aria-label="Toggle menu"
+            className="hidden rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:block"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M4 6h16M4 12h16M4 18h16" />

@@ -7,7 +7,7 @@ pytest==9.1.1
 sqlalchemy==2.1.6
 alembic==1.20.1
 pwdlib[argon2]==0.3.1
-PyJWT==2.7.0
+PyJWT==2.15.1
 email-validator==2.3.0
 python-multipart==0.0.32
 pillow>=10.0
@@ -15,4 +15,11 @@ pillow>=10.0
 # Not required for LLM_PROVIDER=mock or =ollama.
 google-genai>=1.0
 groq>=0.11
-psycopg[binary]
+
+# PostgreSQL driver for hosted deployments (DATABASE_URL=postgresql://...)
+psycopg[binary]>=3.2
+
+# Experimental skin-condition image classifier (EfficientNet-B0 -> ONNX).
+# CPU-only, small enough for a free host, unlike torch/tensorflow.
+onnxruntime>=1.20
+numpy>=1.26

@@ -9,6 +9,7 @@ import {
 } from '../services/routines'
 import { searchProducts, type Product } from '../services/products'
 import { extractErrorMessage } from '../services/auth'
+import PageHeader from '../components/PageHeader'
 
 interface DraftStep {
   product_id: number | null
@@ -101,12 +102,10 @@ export default function Routines() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Routines</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Build a morning or night routine and log each day. Logs feed the Reports page.
-        </p>
-      </div>
+      <PageHeader
+        title="Morning and night, checked off"
+        intro="Build a morning or night routine and log each day. Logs feed the Reports page."
+      />
 
       {error && (
         <p className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">

@@ -15,30 +15,6 @@ export const SKIN_TYPES: { value: SkinType; label: string }[] = [
   { value: 'unsure', label: "I'm not sure" },
 ]
 
-// Must match ALLOWED_CONCERNS in backend/app/schemas/profile_schema.py
-// exactly — the backend rejects anything outside this list. The first
-// 7 are the original free-text-style tags; the rest come from the
-// dermacare_skin_assessment_dataset_binary.csv Concern column (see
-// CONCERN_LABEL_TO_TAG in app/knowledge_base/skin_assessment_dataset.py)
-// and are the ones the assessment wizard's concern step actually uses,
-// since only these have real ingredient-guidance data behind them.
-export const ALLOWED_CONCERNS = [
-  'acne',
-  'dryness',
-  'redness',
-  'texture',
-  'oiliness',
-  'sensitivity',
-  'dullness',
-  'dark_circles',
-  'dark_spots',
-  'hyperpigmentation',
-  'open_pores',
-  'sun_tan',
-  'whiteheads_blackheads',
-  'wrinkles',
-] as const
-
 // Dataset-backed concerns only (what the assessment wizard shows), tag
 // -> the human label the dataset itself uses. Must match
 // CONCERN_LABEL_TO_TAG in app/knowledge_base/skin_assessment_dataset.py.
@@ -103,9 +79,4 @@ export async function getMyProfile(): Promise<SkinProfile | null> {
     if (status === 404) return null
     throw err
   }
-}
-
-export async function saveMyProfile(update: SkinProfileUpdate): Promise<SkinProfile> {
-  const { data } = await api.put<SkinProfile>('/profile', update)
-  return data
 }

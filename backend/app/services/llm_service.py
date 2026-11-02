@@ -409,6 +409,75 @@ class GroqProvider(LLMProvider):
         return LLMResult(content=step.content, is_mock=False)
 
 
+class NvidiaProvider(LLMProvider):
+    """NVIDIA NIM's OpenAI-compatible chat API (build.nvidia.com), called
+    directly over HTTP so no extra SDK is needed. Cloud-hosted: same
+    data-leaves-the-machine caveat as Gemini/Groq. Raises ProviderError at
+    construction if no key is set."""
+
+    supports_tools = True
+
+    def __init__(self) -> None:
+        from app.core.config import get_settings
+
+        s = get_settings()
+        if not s.nvidia_api_key:
+            raise ProviderError("NVIDIA_API_KEY is not set.")
+        self._key = s.nvidia_api_key
+        self._base = s.nvidia_base_url.rstrip("/")
+        self._model = s.nvidia_model
+        self._timeout = s.cloud_llm_timeout_seconds
+
+    @property
+    def is_mock(self) -> bool:
+        return False
+
+    def chat(self, *, messages: list[dict], tools: list[dict]) -> AgentStep:
+        import httpx
+
+        body: dict = {
+            "model": self._model,
+            "messages": _to_openai_messages(messages),
+            "temperature": 0.4,
+            "max_tokens": 2000,
+        }
+        if tools:
+            body["tools"] = tools
+            body["tool_choice"] = "auto"
+        try:
+            resp = httpx.post(
+                f"{self._base}/chat/completions",
+                headers={"Authorization": f"Bearer {self._key}"},
+                json=body,
+                timeout=self._timeout,
+            )
+            resp.raise_for_status()
+        except Exception as exc:  # httpx errors, HTTP status errors
+            raise ProviderError(f"NVIDIA request failed: {type(exc).__name__}") from exc
+
+        msg = resp.json()["choices"][0]["message"]
+        calls: list[ToolCall] = []
+        for tc in msg.get("tool_calls") or []:
+            raw = tc.get("function", {}).get("arguments") or "{}"
+            try:
+                args = json.loads(raw)
+            except ValueError:
+                args = {}
+            calls.append(
+                ToolCall(name=tc["function"]["name"], arguments=args if isinstance(args, dict) else {})
+            )
+        # Some NVIDIA models prepend private reasoning in <think> tags.
+        content = re.sub(r"<think>.*?</think>", "", msg.get("content") or "", flags=re.S).strip()
+        return AgentStep(content=content, tool_calls=calls)
+
+    def generate(self, *, user_message: str, history: list[dict]) -> LLMResult:
+        messages = [{"role": "system", "content": SYSTEM_INSTRUCTION}, *history, {"role": "user", "content": user_message}]
+        step = self.chat(messages=messages, tools=[])
+        if not step.content:
+            raise ProviderError("Empty response from NVIDIA.")
+        return LLMResult(content=step.content, is_mock=False)
+
+
 class ChainedProvider(LLMProvider):
     """Tries each given provider in order (e.g. Gemini, then Groq). A
     provider that fails for this turn is skipped in favour of the next;
@@ -466,7 +535,11 @@ def _build_single_provider(name: str) -> LLMProvider:
         return GeminiProvider()
     if name == "groq":
         return GroqProvider()
-    raise ValueError(f"Unknown LLM provider '{name}'. Implemented: 'mock', 'ollama', 'gemini', 'groq'.")
+    if name == "nvidia":
+        return NvidiaProvider()
+    raise ValueError(
+        f"Unknown LLM provider '{name}'. Implemented: 'mock', 'ollama', 'gemini', 'groq', 'nvidia'."
+    )
 
 
 def get_provider(provider_name: str) -> LLMProvider:

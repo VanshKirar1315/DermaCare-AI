@@ -59,11 +59,6 @@ export async function submitAssessment(payload: SkinProfileUpdate): Promise<Asse
   return data
 }
 
-export async function updateAssessment(payload: SkinProfileUpdate): Promise<SkinProfile> {
-  const { data } = await api.put<SkinProfile>('/assessment/me', payload)
-  return data
-}
-
 export async function getMyAssessment(): Promise<SkinProfile | null> {
   try {
     const { data } = await api.get<SkinProfile>('/assessment/me')

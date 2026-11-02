@@ -21,3 +21,15 @@ def _mock_llm_by_default(monkeypatch):
     monkeypatch.setattr(settings, "llm_fallback_chain", None)
     monkeypatch.setattr(settings, "gemini_api_key", None)
     monkeypatch.setattr(settings, "groq_api_key", None)
+    monkeypatch.setattr(settings, "nvidia_api_key", None)
+
+
+@pytest.fixture(autouse=True)
+def _clear_login_rate_limit():
+    """The login limiter is process-global in-memory; clear it between
+    tests so accumulated failures from one test don't 429 the next."""
+    from app.core.rate_limit import clear_all
+
+    clear_all()
+    yield
+    clear_all()

@@ -29,6 +29,7 @@ from app.api.profile import router as profile_router
 from app.api.recommendations import router as recommendations_router
 from app.api.reports import router as reports_router
 from app.api.routines import router as routines_router
+from app.api.skin_condition import router as skin_condition_router
 from app.core.config import get_settings
 
 logger = logging.getLogger("skincare_api")
@@ -99,6 +100,7 @@ app.include_router(assessment_router, prefix=settings.api_v1_prefix)
 app.include_router(journal_router, prefix=settings.api_v1_prefix)
 app.include_router(chat_router, prefix=settings.api_v1_prefix)
 app.include_router(acne_router, prefix=settings.api_v1_prefix)
+app.include_router(skin_condition_router, prefix=settings.api_v1_prefix)
 app.include_router(products_router, prefix=settings.api_v1_prefix)
 app.include_router(routines_router, prefix=settings.api_v1_prefix)
 app.include_router(recommendations_router, prefix=settings.api_v1_prefix)

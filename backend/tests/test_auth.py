@@ -262,3 +262,28 @@ def test_ensure_owner_rejects_mismatched_user():
     with pytest.raises(HTTPException) as exc_info:
         ensure_owner(owner.id, stranger)
     assert exc_info.value.status_code == 404  # not 403 — see ensure_owner's docstring
+
+
+# ---------------------------------------------------------------------
+# Login rate limiting (brute-force speed bump)
+# ---------------------------------------------------------------------
+def test_too_many_failed_logins_are_rate_limited():
+    register()
+    # The per-email limit is 5 by default; the 6th attempt should be blocked.
+    for _ in range(5):
+        assert login(password="TotallyWrong1").status_code == 401
+    blocked = login(password="TotallyWrong1")
+    assert blocked.status_code == 429
+    assert "Retry-After" in blocked.headers
+    # Even the CORRECT password is blocked while the cooldown is active.
+    assert login().status_code == 429
+
+
+def test_successful_login_clears_the_counter():
+    register()
+    for _ in range(4):  # one below the limit
+        assert login(password="TotallyWrong1").status_code == 401
+    assert login().status_code == 200  # success resets the counter
+    # Four more wrong tries are allowed again without a 429.
+    for _ in range(4):
+        assert login(password="TotallyWrong1").status_code == 401

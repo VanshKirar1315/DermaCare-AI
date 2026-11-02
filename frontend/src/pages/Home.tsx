@@ -7,7 +7,7 @@ const FEATURES = [
     body: 'Ask general, educational skin-care questions and get clear, non-diagnostic answers.',
   },
   {
-    title: 'Experimental Acne Analysis',
+    title: 'Experimental Skin Analysis',
     body: 'Upload a photo for a research-only, clearly labeled analysis — never a diagnosis.',
   },
   {
@@ -50,13 +50,13 @@ export default function Home() {
         >
           <Link
             to="/login"
-            className="rounded-md bg-emerald-600 px-5 py-2.5 font-medium text-white shadow-sm hover:bg-emerald-700"
+            className="rounded-md bg-emerald-600 px-5 py-2.5 font-medium text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-700 hover:shadow-md"
           >
             Sign up / Log in
           </Link>
           <Link
             to="/dashboard"
-            className="rounded-md border border-slate-300 bg-white px-5 py-2.5 font-medium text-slate-700 hover:bg-slate-50"
+            className="rounded-md border border-slate-300 bg-white px-5 py-2.5 font-medium text-slate-700 transition hover:-translate-y-0.5 hover:bg-slate-50 hover:shadow-sm"
           >
             Explore the app
           </Link>
@@ -67,7 +67,7 @@ export default function Home() {
         {FEATURES.map((f, i) => (
           <div
             key={f.title}
-            className="anim-fade-up rounded-xl border border-slate-200 bg-white p-5 transition-shadow hover:shadow-md"
+            className="anim-fade-up rounded-xl border border-slate-200 bg-white p-5 transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
             style={{ '--d': `${0.75 + i * 0.12}s` } as React.CSSProperties}
           >
             <h2 className="font-semibold text-slate-900">{f.title}</h2>
@@ -76,13 +76,14 @@ export default function Home() {
         ))}
       </section>
 
-      <section className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
-        <strong>Important:</strong> This app shares general educational information only.
-        It does not diagnose conditions or prescribe treatment. For severe, rapidly
-        worsening, painful, or infected symptoms, please see a doctor or dermatologist.
-      </section>
-
       <Credits />
+
+      {/* Safety note: small, at the very bottom under the developer section. */}
+      <section className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs leading-snug text-amber-900">
+        <strong>Important:</strong> This app shares general educational information only. It does not
+        diagnose conditions or prescribe treatment. For severe, rapidly worsening, painful, or
+        infected symptoms, please see a doctor or dermatologist.
+      </section>
     </div>
   )
 }

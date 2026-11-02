@@ -29,10 +29,10 @@ from app.schemas.catalog_schema import (
 
 router = APIRouter(prefix="/products", tags=["products"])
 
-# Labels shown in the frontend category browser. The uploaded searchable
-# catalogue uses a smaller/different set of category labels, so map each
-# UI label to the actual database category values it should search.
-# Keep the UI labels stable while allowing source-catalogue wording.
+# The 9 categories the product search/browse UI is built around (matches
+# `product_type` in the uploaded dermacare catalogue, see
+# dermacare_product_category_summary.csv). Always returned in this order,
+# with count 0 for a category nothing is currently seeded under.
 CANONICAL_CATEGORIES = [
     "Sunscreen",
     "Moisturizer",
@@ -45,18 +45,6 @@ CANONICAL_CATEGORIES = [
     "Spot Treatment",
 ]
 
-CATEGORY_DB_VALUES = {
-    "Sunscreen": ("sun protect", "sunscreen"),
-    "Moisturizer": ("moisturizer",),
-    "Cleanser": ("cleanser",),
-    "Toner & Essence": ("toner & essence", "toner", "essence"),
-    "Serum & Treatment": ("treatment", "serum & treatment", "serum"),
-    "Face Mask": ("face mask",),
-    "Eye Care": ("eye cream", "eye care"),
-    "Exfoliator & Peel": ("exfoliator & peel", "exfoliator", "peel"),
-    "Spot Treatment": ("spot treatment",),
-}
-
 
 def _filtered_query(db: Session, q: str | None, category: str | None):
     query = db.query(Product)
@@ -68,15 +56,7 @@ def _filtered_query(db: Session, q: str | None, category: str | None):
             | Product.ingredients_text.ilike(like)
         )
     if category:
-        label = category.strip()
-        # Category buttons send the stable UI label; translate it to the
-        # source catalogue's category value(s). Unknown labels still use
-        # exact case-insensitive matching for backwards compatibility.
-        db_values = CATEGORY_DB_VALUES.get(label)
-        if db_values:
-            query = query.filter(func.lower(Product.category).in_(db_values))
-        else:
-            query = query.filter(func.lower(Product.category) == label.lower())
+        query = query.filter(func.lower(Product.category) == category.strip().lower())
     return query
 
 
@@ -98,10 +78,7 @@ def list_product_categories(
         key = category.lower()
         counts_by_lower[key] = counts_by_lower.get(key, 0) + count
     return [
-        ProductCategoryOut(
-            category=name,
-            count=sum(counts_by_lower.get(value, 0) for value in CATEGORY_DB_VALUES[name]),
-        )
+        ProductCategoryOut(category=name, count=counts_by_lower.get(name.lower(), 0))
         for name in CANONICAL_CATEGORIES
     ]
 

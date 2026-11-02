@@ -12,11 +12,12 @@ from __future__ import annotations
 import datetime
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.rate_limit import check_login_allowed, record_login_failure, reset_login_attempts
 from app.core.security import (
     InvalidTokenError,
     bearer_scheme,
@@ -70,15 +71,28 @@ def register(payload: UserCreate, db: Session = Depends(get_db)) -> User:
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: UserLogin, db: Session = Depends(get_db)) -> TokenResponse:
+def login(payload: UserLogin, request: Request, db: Session = Depends(get_db)) -> TokenResponse:
+    ip = request.client.host if request.client else "unknown"
+
+    # Brute-force speed bump: block repeated failures from the same IP/email.
+    wait = check_login_allowed(ip, payload.email)
+    if wait is not None:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many login attempts. Please wait a few minutes and try again.",
+            headers={"Retry-After": str(int(wait))},
+        )
+
     user = authenticate_user(db, payload.email, payload.password)
     if user is None:
+        record_login_failure(ip, payload.email)
         # Deliberately identical whether the email doesn't exist, the
         # password is wrong, or the account is inactive.
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password.",
         )
+    reset_login_attempts(ip, payload.email)  # clean slate on success
     token, expires_at = create_access_token(user_id=user.id)
     logger.info("User logged in (id=%s)", user.id)  # never log the token or password
     return TokenResponse(access_token=token, expires_at=expires_at, user=user)

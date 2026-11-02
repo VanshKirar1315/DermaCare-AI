@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 
 export const START_TOUR_EVENT = 'kashvi:start-tour'
+// Fired as the tour starts/ends so the layout can keep the sidebar open
+// while it highlights the nav links (which otherwise auto-hide).
+export const TOUR_ACTIVE_EVENT = 'kashvi:tour-active'
 
 interface Step {
   title: string
@@ -95,6 +98,11 @@ export default function KashviTour() {
     window.addEventListener(START_TOUR_EVENT, start)
     return () => window.removeEventListener(START_TOUR_EVENT, start)
   }, [])
+
+  // Let the layout know whether the tour is running (keeps the sidebar open).
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(TOUR_ACTIVE_EVENT, { detail: step !== null }))
+  }, [step])
 
   const current = step === null ? null : STEPS[step]
 

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { getMyProfile, DATASET_CONCERNS, type SkinProfile } from '../services/profile'
 import { getAssessmentHistory } from '../services/assessment'
+import PageHeader from '../components/PageHeader'
 
 const concernLabel = (tag: string) => DATASET_CONCERNS.find((c) => c.tag === tag)?.label ?? tag.replace(/_/g, ' ')
 
@@ -40,7 +41,7 @@ export default function Profile() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      <h1 className="text-3xl text-slate-900">My Profile</h1>
+      <PageHeader title="My Profile" intro="Your account and the skin details that personalize the app." />
 
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-col items-center">

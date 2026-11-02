@@ -79,3 +79,38 @@ from the ones first suggested (e.g. `"Open Pores"`, `"Dark Circles"`, `"Sun Tan"
 Lines"`/`"Large Pores"` don't). The code uses the dataset's real categories throughout. When a
 subtype or sensitivity answer is missing, the engine shows guidance for every possibility rather than
 guessing one.
+
+## Deploying (Render + Vercel + Neon, all free plans)
+
+The API runs on Render, the database is a Neon Postgres, the website is on Vercel.
+
+1. **Push to GitHub.** From this folder:
+   `git init && git add . && git commit -m "DermaCare AI" && git branch -M main`, then create an
+   empty repo on github.com and run the two `git remote add origin ...` / `git push -u origin main`
+   lines it shows. `.gitignore` already keeps `.env` and `skincare.db` out.
+2. **Database (neon.tech):** create a project, copy the connection string
+   (`postgresql://...?sslmode=require`).
+3. **API (render.com):** New > Blueprint > pick the repo (it reads `render.yaml`). Fill in:
+   - `DATABASE_URL` = the Neon string
+   - `GROQ_API_KEY` = your Groq key
+   - `CORS_ORIGINS` = your Vercel URL (add after step 4; no trailing slash)
+
+   On first start it creates the tables and loads the 1,602-product catalogue.
+   Check `https://<your-service>.onrender.com/api/v1/health`.
+4. **Website (vercel.com):** New Project > pick the repo, set **Root Directory** to `frontend`,
+   and add the env var `VITE_API_BASE_URL` = `https://<your-service>.onrender.com/api/v1`.
+   Deploy, then put the Vercel URL into `CORS_ORIGINS` on Render and redeploy the API.
+
+Notes: the free Render API sleeps after ~15 min idle (first request takes ~30-60 s).
+Accounts live in Neon; the catalogue is `backend/data/catalog.json`
+(re-create it with `python -m scripts.export_catalog`).
+
+## Skin-condition model (experimental)
+
+The Skin Analysis page has a 22-class skin-condition check powered by an
+EfficientNet-B0 model exported to ONNX at
+`backend/app/ml_models/skin_condition_efficientnet_b0.onnx` (~16 MB, kept
+in the repo). It runs on CPU via `onnxruntime` — no PyTorch/TensorFlow at
+runtime, so it fits the free Render plan. It is clearly experimental and
+never a diagnosis (~75% top-1 accuracy on its own test set, lower on real
+photos). To swap in a different ONNX model, set `SKIN_CONDITION_MODEL_PATH`.

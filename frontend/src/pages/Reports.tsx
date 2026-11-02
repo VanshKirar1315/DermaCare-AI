@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getReportSummary, type ReportSummary } from '../services/reports'
 import { extractErrorMessage } from '../services/auth'
+import PageHeader from '../components/PageHeader'
 
 const PERIODS = [7, 30, 90]
 
@@ -33,10 +34,7 @@ export default function Reports() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Reports</h1>
-          <p className="mt-1 text-sm text-slate-500">A summary of what you have logged.</p>
-        </div>
+        <PageHeader title="What you have logged" intro="A summary of your routines, streaks and journal notes." />
         <div className="flex gap-1">
           {PERIODS.map((p) => (
             <button
