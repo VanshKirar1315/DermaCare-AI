@@ -151,3 +151,16 @@ def test_serious_top_guess_flags_warning():
     top = ConditionGuess(label="Skin Cancer", score=0.80, serious=True, concern=None)
     any_serious = top.serious or any(g.serious and g.score >= _SERIOUS_FLOOR for g in [top])
     assert any_serious is True
+
+
+def test_non_skin_image_is_not_classified():
+    """A plain non-skin image returns a 'not skin' result, not a fake label."""
+    t = token()
+    blue = _image_bytes(size=(200, 200), color=(30, 80, 200))
+    resp = client.post(URL, headers=auth(t), files={"image": ("blue.png", blue, "image/png")})
+    assert resp.status_code == 200
+    body = resp.json()
+    if body["model_status"] == "ok":  # model present
+        assert body["not_skin"] is True
+        assert body["predictions"] == []
+        assert body["is_diagnosis"] is False

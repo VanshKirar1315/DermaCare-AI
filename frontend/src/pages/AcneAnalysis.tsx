@@ -202,6 +202,22 @@ function ConditionResult({
     )
   }
 
+  // The image didn't look like skin, so there's no prediction to show.
+  if (result.not_skin || result.predictions.length === 0) {
+    return (
+      <div className="mt-3 space-y-2">
+        <div className="flex items-center gap-2 text-slate-800">
+          <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-amber-500" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 8v5M12 16.5v.5" strokeLinecap="round" />
+          </svg>
+          <p className="font-semibold">That doesn't look like a skin photo</p>
+        </div>
+        <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-800">{result.note}</p>
+      </div>
+    )
+  }
+
   const top = result.predictions[0]
 
   // Colour each guess (serious -> rose), then add an honest "Other" slice

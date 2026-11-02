@@ -15,6 +15,7 @@ export interface SkinConditionResult {
   any_serious: boolean
   is_diagnosis: boolean
   note: string
+  not_skin?: boolean
 }
 
 export async function analyzeSkinCondition(file: File): Promise<SkinConditionResult> {

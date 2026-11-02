@@ -65,4 +65,5 @@ async def analyze_skin_condition(
         any_serious=result.any_serious,
         is_diagnosis=result.is_diagnosis,
         note=result.note,
+        not_skin=result.not_skin,
     )

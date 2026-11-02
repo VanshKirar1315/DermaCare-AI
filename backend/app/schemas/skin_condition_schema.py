@@ -19,8 +19,9 @@ class ConditionGuess(BaseModel):
 
 class SkinConditionResponse(BaseModel):
     model_status: str                  # "ok" | "model_not_configured"
-    predictions: list[ConditionGuess]  # best first; empty when no model
+    predictions: list[ConditionGuess]  # best first; empty when no model / not skin
     low_confidence: bool
     any_serious: bool
     is_diagnosis: bool                 # always False
     note: str
+    not_skin: bool = False             # True when the image doesn't look like skin

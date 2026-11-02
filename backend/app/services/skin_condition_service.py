@@ -84,6 +84,13 @@ _LOW_CONFIDENCE = 0.40
 # least this much, so a trace 0.5% serious class doesn't scare the user
 # when the model is really confident about something harmless.
 _SERIOUS_FLOOR = 0.15
+# The classifier is forced to pick one of its 22 classes, so it returns a
+# confident-looking label even for a photo that isn't skin at all (a car, a
+# logo, a screenshot). As a guard, we first estimate how much of the image
+# is skin-toned; below this fraction we treat it as "not a skin photo" and
+# make no prediction. Kept low so real photos — including darker skin tones
+# the heuristic under-detects — are not wrongly rejected.
+_MIN_SKIN_FRACTION = 0.15
 
 
 @dataclass
@@ -97,11 +104,12 @@ class ConditionGuess:
 @dataclass
 class SkinConditionResult:
     model_status: str                 # "ok" | "model_not_configured"
-    predictions: list[ConditionGuess]  # top guesses, best first (empty if no model)
+    predictions: list[ConditionGuess]  # top guesses, best first (empty if no model / not skin)
     low_confidence: bool
     any_serious: bool
     is_diagnosis: bool                # always False
     note: str
+    not_skin: bool = False            # True when the image doesn't look like skin
 
 
 def _model_path() -> Path:
@@ -137,13 +145,26 @@ def model_available() -> bool:
     return _load_session() is not None
 
 
-def _preprocess(raw_bytes: bytes) -> np.ndarray:
-    """Validate + decode (reusing the acne validator), then produce the
-    model's NCHW, ImageNet-normalised float tensor."""
-    image = validate_and_decode_image(raw_bytes).convert("RGB").resize(
-        (_INPUT_SIZE, _INPUT_SIZE)
-    )
-    arr = (np.asarray(image, dtype=np.float32) / 255.0 - _MEAN) / _STD
+def _decode_rgb(raw_bytes: bytes) -> np.ndarray:
+    """Validate + decode (reusing the acne validator) to a resized RGB array
+    of 0–255 floats, shape (H, W, 3)."""
+    image = validate_and_decode_image(raw_bytes).convert("RGB").resize((_INPUT_SIZE, _INPUT_SIZE))
+    return np.asarray(image, dtype=np.float32)
+
+
+def _skin_fraction(rgb: np.ndarray) -> float:
+    """Rough fraction of pixels whose colour falls in a skin-tone range.
+    Uses the classic YCbCr skin rule — cheap, no model, tone-tolerant."""
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    cb = 128.0 - 0.168736 * r - 0.331264 * g + 0.5 * b
+    cr = 128.0 + 0.5 * r - 0.418688 * g - 0.081312 * b
+    skin = (cb >= 77) & (cb <= 127) & (cr >= 133) & (cr <= 173)
+    return float(skin.mean())
+
+
+def _to_tensor(rgb: np.ndarray) -> np.ndarray:
+    """RGB 0–255 array -> model's NCHW, ImageNet-normalised float tensor."""
+    arr = (rgb / 255.0 - _MEAN) / _STD
     return arr.transpose(2, 0, 1)[np.newaxis, :]  # (1, 3, H, W)
 
 
@@ -167,7 +188,25 @@ def analyze_image(raw_bytes: bytes, top_k: int = 3) -> SkinConditionResult:
             ),
         )
 
-    tensor = _preprocess(raw_bytes)
+    rgb = _decode_rgb(raw_bytes)
+
+    # Guard: if the image barely contains skin, it's probably not a skin
+    # photo — don't hand back a confident label for a car or a logo.
+    if _skin_fraction(rgb) < _MIN_SKIN_FRACTION:
+        return SkinConditionResult(
+            model_status="ok",
+            predictions=[],
+            low_confidence=False,
+            any_serious=False,
+            is_diagnosis=False,
+            not_skin=True,
+            note=(
+                "This doesn't look like a clear photo of skin, so no analysis was "
+                "made. Please upload a close-up, well-lit photo of the skin area."
+            ),
+        )
+
+    tensor = _to_tensor(rgb)
     logits = session.run(None, {session.get_inputs()[0].name: tensor})[0][0]
     exp = np.exp(logits - logits.max())
     probs = exp / exp.sum()
